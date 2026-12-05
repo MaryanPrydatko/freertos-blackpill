@@ -10,8 +10,8 @@ Setup (kernel, config, CMake, linker) was generated as boilerplate. The tasks in
 | `vendor/FreeRTOS-Kernel/` | FreeRTOS kernel V11.1.0, unchanged copy from GitHub (MIT) |
 | `config/FreeRTOSConfig.h` | all kernel settings: tick 1000 Hz, preemption on, 5 priorities, 32 KB heap, hooks |
 | `CMakeLists.txt` | builds kernel + hal (from `../codesat-git/hal`) + my code into `app.elf` |
-| `ld/stm32f411ceu6.ld` | memory map: where flash and RAM are (copy from obc-fw) |
-| `src/runtime.cpp` | empty `_init` that the C library wants (copy from obc-fw) |
+| `ld/stm32f411ceu6.ld` | memory map: where flash and RAM are (copy of the team's obc-fw file) |
+| `src/runtime.cpp` | empty `_init` that the C library wants (copy of the team's obc-fw file, Gustav last changed it) |
 | `src/main.cpp` | my tasks, `vTaskStartScheduler()`, and two error hooks |
 
 The CODESat startup file (from hal) has the vector table. Three lines at the bottom of
@@ -19,10 +19,14 @@ The CODESat startup file (from hal) has the vector table. Three lines at the bot
 
 ## Build and flash
 
+The build uses whatever branch `../codesat-git/hal` has checked out (now `mp-i2c`). If hal is mid-merge, this breaks too.
+
 ```sh
 cmake -S . -B build --toolchain ../codesat-git/hal/cmake/arm-none-eabi.cmake -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
 ```
+
+Checked 5 Dec: builds, flashed, the tick counter went up about 1000 per second, CPU sat in the idle task (no tasks of mine yet).
 
 Flash and debug: same as obc-fw (Obsidian: Manual/Tools - build, flash, debug), just with `build/app.elf`.
 
