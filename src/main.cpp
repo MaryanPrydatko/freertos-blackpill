@@ -1,25 +1,22 @@
 #include <FreeRTOS.h>
-#include <task.h>
-#include <stm32f4xx_ll_gpio.h>
 #include <stm32/hal_stm32_gpio.hpp>
+#include <stm32f4xx_ll_gpio.h>
+#include <task.h>
 
 // ---------------------------------------------------------------------------
-// YOUR PART (Maryan writes this)
-//
-// Task 1: blink the LED (PC13, active low) every 500 ms.
-//   - a function: static void blink_task(void* param)
-//   - inside: hal_stm32_gpio_t like in obc-fw main.cpp, then for(;;) { toggle; wait }
-//   - wait with vTaskDelayUntil, not vTaskDelay. why: see README
+// My tasks. A FreeRTOS task is a normal function with 3 rules:
+//   - it takes one void* (FreeRTOS hands every task one pointer to anything)
+//   - it returns nothing (void)
+//   - it never ends: FreeRTOS doesn't expect a task to return
+// static = only this file can see the function (like the unnamed namespace)
+// ---------------------------------------------------------------------------
 
-
-// static- only this file can see the func(like namespace)
-// void - returns nothing (freeRTOS never expects a rask to return)
-// void* param - freeRTOS hands every task one pointer to anything we dont need it.
+// Task 1: the LED (PC13, active low) toggles every 500 ms, so it blinks once a second
 static void blink_task(void* param)
 {
-    //tels compiler that its ignored on purpose
-    (void)param;
-    // 1. the LED (PC13) is my "screen"
+	(void)param; // not used: tells the compiler that's on purpose
+
+	// the LED is made once, before the loop: it lives on this task's own stack
 	hal_stm32_gpio_t led(GPIOC, LL_GPIO_PIN_13, hal_gpio_mode_t::OUTPUT);
 	if(led.init() != hal_status_t::OK)
 	{
@@ -27,21 +24,28 @@ static void blink_task(void* param)
 	}
 	(void)led.set(); // LED off: the pin starts low, which would light it
 
+	// last = when I last woke up, in ticks (1 tick = 1 ms). starts at "now"
 	TickType_t last = xTaskGetTickCount();
-    for(;;){
-        (void)led.toggle();
+	for(;;)
+	{
+		(void)led.toggle();
+		// sleep until last + 500 ms, then FreeRTOS moves last forward by itself.
+		// &last: it has to change my variable, so it needs where it is.
+		// while waiting the task is Blocked (uses no CPU), the CPU runs the idle task.
+		// DelayUntil, not vTaskDelay: fixed wake-up times, so the toggle's own time
+		// and any task cutting in don't add up into drift
 		vTaskDelayUntil(&last, pdMS_TO_TICKS(500));
-    } // loop with no end
+	}
 }
-// Task 2: a second task with a different priority (later: read the LIS2MDL).
-//
-// Then in main(), before vTaskStartScheduler():
-//   xTaskCreate(function, "name", stack words, param, priority, handle)
-// ---------------------------------------------------------------------------
+
+// Task 2 (Mon 7 Dec): a busy task with a lower priority. The blink must stay exact
+// while it hogs the CPU = preemption
 
 int main()
 {
-	// xTaskCreate(...) calls go here
+	// start the task: function, name (for the debugger), stack size in words
+	// (128 = 512 bytes, from FreeRTOSConfig.h, taken from the 32 KB FreeRTOS heap),
+	// parameter (none), priority (1 = just above idle at 0), handle (not needed)
 	xTaskCreate(blink_task, "blink", configMINIMAL_STACK_SIZE, nullptr, 1, nullptr);
 
 	// starts the tick and the first task. never returns while it works.
