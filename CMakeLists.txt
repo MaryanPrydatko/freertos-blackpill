@@ -2,6 +2,9 @@ cmake_minimum_required(VERSION 3.23)
 
 project(FreeRTOSBlackPill LANGUAGES C CXX ASM)
 
+# writes build/compile_commands.json so the editor (clangd) finds the include paths
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 # Reuse the CODESat hal: startup code, ST headers, GPIO and I2C classes.
 set(CODESAT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../codesat-git" CACHE PATH "Folder that contains the CODESat repositories")
 add_subdirectory(${CODESAT_ROOT}/hal hal)
