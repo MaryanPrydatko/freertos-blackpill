@@ -55,7 +55,20 @@ Flash and debug: same as obc-fw (Obsidian: Manual/Tools - build, flash, debug), 
 | `g_blinks` | 1 | 10 | one toggle every 500 ticks, none missed |
 | `g_busy` | 249 475 | 7 665 270 | about 1.6 million loops a second |
 
-The busy task gets all the free CPU, and the blink still wakes exactly on time: that's preemption. In the CODESat loop a task like `busy_task` would never return, so nothing else would run. Side effect here: the idle task (priority 0) never runs.
+The busy task gets all the free CPU, and the blink still wakes exactly on time: that's preemption. Side effect here: the idle task (priority 0) never runs.
+
+### The same situation in CODESat's loop
+
+A test in CODESat's scheduler (private repo, obc-fw PR #9) sets up the same thing: a blink task every 500 ms, added first (higher priority), next to a busy task that runs 300 ms. Busy starts 1 ms before the blink is due.
+
+| | CODESat loop (laptop test) | FreeRTOS (board) |
+| --- | --- | --- |
+| Blink due at | 500 ms | every 500 ms |
+| Blink runs at | 799 ms | on time, 10 of 10 |
+| Late by | 299 ms | 0 |
+| Why | the loop can't interrupt busy, the blink waits until busy returns | the kernel takes the CPU from busy the moment the blink wakes |
+
+The worst case in the loop is the longest run of any other task. EDF doesn't change that, it only picks who goes next. Not quite the same test: the loop side runs on the laptop with a fake clock, the FreeRTOS side was measured on the board. A busy task that never returns (like `busy_task` here) would stop the loop completely.
 
 ### Fixed priority vs EDF, in CODESat's scheduler
 
@@ -72,7 +85,6 @@ From its tests: a task every 100 ms added first, a task every 20 ms added second
 - Hard deadlines that compete, or a job that can't be kept short: an RTOS with preemption.
 - Fixed priority (rate monotonic) is easy to check: it fits if the CPU load U is at most n(2^(1/n) - 1), 0.83 for 2 tasks. EDF fits up to U = 1, but is harder to predict when overloaded.
 
-Not measured: how late a 100 ms task runs under load, loop vs FreeRTOS, in ms. Explained only.
 
 ## Words to say in the oral (where they show up here)
 
