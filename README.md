@@ -1,7 +1,7 @@
 # freertos-blackpill
 
 Small FreeRTOS practice project for SE_54 (OS/RTOS). Black Pill (STM32F411), not CODESat.
-Setup (kernel config, CMake, linker script) was generated as boilerplate. The tasks in `src/main.cpp` are mine.
+Setup (kernel config, CMake, linker script) was generated as boilerplate. The blink task in `src/main.cpp` is mine, the busy task was written with AI help and I can explain every line.
 
 It builds against the HAL of CODESat (a student CubeSat project), which is a private repository: `../codesat-git/hal` must sit next to this folder, so it doesn't build on its own.
 
