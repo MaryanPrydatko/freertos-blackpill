@@ -1,4 +1,5 @@
 #include <FreeRTOS.h>
+#include <algorithm>
 #include <cstdint>
 #include <stm32/hal_stm32_gpio.hpp>
 #include <stm32f4xx_ll_gpio.h>
@@ -16,6 +17,7 @@
 // volatile: the compiler must really write them to RAM every time, not keep them in a register
 static volatile uint32_t g_blinks = 0; // +1 per toggle, so +2 per second if the blink is exact
 static volatile uint32_t g_busy   = 0; // +1 per round of the busy loop
+static volatile uint32_t g_late_max_ms = 0; // the blink's worst lateness: woke up later than planned
 
 // Task 1: the LED (PC13, active low) toggles every 500 ms, so it blinks once a second
 static void blink_task(void* param)
@@ -42,6 +44,10 @@ static void blink_task(void* param)
 		// DelayUntil, not vTaskDelay: fixed wake-up times, so the toggle's own time
 		// and any task cutting in don't add up into drift
 		vTaskDelayUntil(&last, pdMS_TO_TICKS(500));
+		// last is now the planned wake time. now - planned = how late I really woke up
+		const TickType_t late_ms = xTaskGetTickCount() - last;
+		const uint32_t   max_ms  = g_late_max_ms; // a local: std::max can't take a volatile
+		g_late_max_ms            = std::max(static_cast<uint32_t>(late_ms), max_ms);
 	}
 }
 
