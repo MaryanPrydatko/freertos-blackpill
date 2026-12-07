@@ -14,7 +14,7 @@ It builds against the HAL of CODESat (a student CubeSat project), which is a pri
 | `CMakeLists.txt` | builds kernel + hal (from `../codesat-git/hal`) + my code into `app.elf` |
 | `ld/stm32f411ceu6.ld` | memory map: where flash and RAM are, and what goes where |
 | `src/runtime.cpp` | empty `_init` that the C library wants |
-| `src/main.cpp` | my tasks, `vTaskStartScheduler()`, and two error hooks |
+| `src/main.cpp` | the two tasks, `vTaskStartScheduler()`, and two error hooks |
 
 The CODESat startup file (from hal) has the vector table. Three lines at the bottom of
 `FreeRTOSConfig.h` put FreeRTOS's SVC, PendSV and SysTick handlers into it.
@@ -30,8 +30,49 @@ cmake --build build
 
 Checked 5 Dec: builds, flashed, the tick counter went up about 1000 per second, CPU sat in the idle task.
 Checked 6 Dec: `blink_task` blinks the LED on the board (500 ms on, 500 ms off).
+Checked 7 Dec: with `busy_task` next to it, the blink stays exact (numbers below).
 
 Flash and debug: same as obc-fw (Obsidian: Manual/Tools - build, flash, debug), just with `build/app.elf`.
+
+## Comparison: CODESat's loop, FreeRTOS, EDF
+
+### CODESat's main loop vs FreeRTOS
+
+| | CODESat main loop (Gustav's scheduler) | FreeRTOS (this repo) |
+| --- | --- | --- |
+| Who switches tasks | the task itself, by returning (cooperative) | the kernel, on a tick or when a task wakes (preemptive) |
+| A long task | blocks every task behind it until it returns | is interrupted as soon as a higher priority task is Ready |
+| Longest wait for the most important task | one full run of another task | about one context switch (plus any critical section) |
+| Cost | one stack, simple, easy to test on a laptop | a stack per task (512 B here), a 32 KB heap, more to set up |
+
+### Measured on the board (7 Dec)
+
+`blink_task` at priority 2 toggles every 500 ms. `busy_task` at priority 1 never sleeps. Two counters, read with openocd 4674 ms apart:
+
+| Counter | First | Second | Means |
+| --- | --- | --- | --- |
+| `xTickCount` | 154 | 4828 | 4674 ms (1 tick = 1 ms) |
+| `g_blinks` | 1 | 10 | one toggle every 500 ticks, none missed |
+| `g_busy` | 249 475 | 7 665 270 | about 1.6 million loops a second |
+
+The busy task gets all the free CPU, and the blink still wakes exactly on time: that's preemption. In the CODESat loop a task like `busy_task` would never return, so nothing else would run. Side effect here: the idle task (priority 0) never runs.
+
+### Fixed priority vs EDF, in CODESat's scheduler
+
+I added EDF as a second policy to the CODESat scheduler (private repo, obc-fw PR #8, written with AI help, I can explain every line). Same tasks, different order:
+
+- **PRIORITY** (the default): the task added first runs first, whatever its deadline.
+- **EDF**: the due task whose deadline comes first runs first.
+
+From its tests: a task every 100 ms added first, a task every 20 ms added second. PRIORITY runs the 100 ms task first, EDF the 20 ms task. It stays cooperative: EDF picks better, but can't interrupt a task that's running.
+
+### When I'd pick which
+
+- Short jobs every 100 ms, like CODESat now: the cooperative loop. Simple, predictable, tested on the laptop.
+- Hard deadlines that compete, or a job that can't be kept short: an RTOS with preemption.
+- Fixed priority (rate monotonic) is easy to check: it fits if the CPU load U is at most n(2^(1/n) - 1), 0.83 for 2 tasks. EDF fits up to U = 1, but is harder to predict when overloaded.
+
+Not measured: how late a 100 ms task runs under load, loop vs FreeRTOS, in ms. Explained only.
 
 ## Words to say in the oral (where they show up here)
 
