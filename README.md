@@ -61,14 +61,16 @@ The busy task gets all the free CPU, and the blink still wakes exactly on time: 
 
 A test in CODESat's scheduler (private repo, obc-fw PR #9) sets up the same thing: a blink task every 500 ms, added first (higher priority), next to a busy task that runs 300 ms. Busy starts 1 ms before the blink is due.
 
-| | CODESat loop (laptop test) | FreeRTOS (board) |
-| --- | --- | --- |
-| Blink due at | 500 ms | every 500 ms |
-| Blink runs at | 799 ms | on time, 10 of 10 |
-| Late by | 299 ms | 0 |
-| Why | the loop can't interrupt busy, the blink waits until busy returns | the kernel takes the CPU from busy the moment the blink wakes |
+| | CODESat loop (laptop test) | CODESat loop (board) | FreeRTOS (board) |
+| --- | --- | --- | --- |
+| Blink due at | 500 ms | every 500 ms | every 500 ms |
+| Blink runs at | 799 ms | 299 ms late, every time | on time |
+| Late by (max) | 299 ms | 299 ms (`g_late_max_ms` = 0x12b) | 0 ms (`g_late_max_ms` = 0) |
+| Why | the loop can't interrupt busy, the blink waits until busy returns | same | the kernel takes the CPU from busy the moment the blink wakes |
 
-The worst case in the loop is the longest run of any other task. EDF doesn't change that, it only picks who goes next. Not quite the same test: the loop side runs on the laptop with a fake clock, the FreeRTOS side was measured on the board. A busy task that never returns (like `busy_task` here) would stop the loop completely.
+Measured on the board on 7 Dec, two reads about 5 s apart. Loop (obc-fw branch `mp-loop-lateness-demo`): g_blinks 25 then 34, late last and max 299 ms both times. FreeRTOS (this branch): g_blinks 8 then 18, xTickCount 3960 then 8636, g_busy up by about 7.4 million (about 1.6 million loops a second), late max 0. So the laptop test and the board agree.
+
+The worst case in the loop is the longest run of any other task. EDF doesn't change that, it only picks who goes next. A busy task that never returns (like `busy_task` here) would stop the loop completely.
 
 ### Fixed priority vs EDF, in CODESat's scheduler
 
