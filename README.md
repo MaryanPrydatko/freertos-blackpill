@@ -1,7 +1,7 @@
 # freertos-blackpill
 
 Small FreeRTOS practice project for SE_54 (OS/RTOS). Black Pill (STM32F411), not CODESat.
-Setup (kernel config, CMake, linker script) was generated as boilerplate. The blink task in `src/main.cpp` is mine, the busy task was written with AI help and I can explain every line.
+Setup (kernel config, CMake, linker script) was generated as boilerplate. The blink task in `src/main.cpp` is mine.
 
 It builds against the HAL of CODESat (a student CubeSat project), which is a private repository: `../codesat-git/hal` must sit next to this folder, so it doesn't build on its own.
 
@@ -74,7 +74,7 @@ The worst case in the loop is the longest run of any other task. EDF doesn't cha
 
 ### Fixed priority vs EDF, in CODESat's scheduler
 
-I added EDF as a second policy to the CODESat scheduler (private repo, obc-fw PR #8, written with AI help, I can explain every line). Same tasks, different order:
+I added EDF as a second policy to the CODESat scheduler (private repo, obc-fw PR #8). Same tasks, different order:
 
 - **PRIORITY** (the default): the task added first runs first, whatever its deadline.
 - **EDF**: the due task whose deadline comes first runs first.
